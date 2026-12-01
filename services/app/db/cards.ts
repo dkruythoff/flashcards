@@ -101,7 +101,7 @@ LIMIT
     )
     .get<{ due_at: string }>(userId)?.due_at;
 
-export const getExtraCards = (userId: number, cardId: number) =>
+export const getExtraCards = (cardId: number) =>
   db
     .prepare(
       `
@@ -111,30 +111,9 @@ SELECT
   c.back
 FROM
   cards AS c
-  JOIN deck_assignments AS da ON da.deck_id = c.deck_id AND da.student_id = ?
+  JOIN cards AS answer ON answer.id = ? AND answer.deck_id = c.deck_id
 WHERE
-  c.back != (SELECT back from cards WHERE id = ?) COLLATE NOCASE
-GROUP BY c.back COLLATE NOCASE
-ORDER BY
-  RANDOM()
-LIMIT
-  ?`,
-    )
-    .all<Card>(userId, cardId, MIN_CARDS_FOR_ASSIGNMENT - 1);
-
-export const getExtraCardsPractice = (deckId: number, cardId: number) =>
-  db
-    .prepare(
-      `
-SELECT
-  c.id,
-  c.front,
-  c.back
-FROM
-  cards AS c
-WHERE
-  c.deck_id = ?
-  AND c.back != (SELECT back from cards WHERE id = ?) COLLATE NOCASE
+  c.back != answer.back COLLATE NOCASE
 GROUP BY
   c.back COLLATE NOCASE
 ORDER BY
@@ -142,7 +121,7 @@ ORDER BY
 LIMIT
   ?`,
     )
-    .all<Card>(deckId, cardId, MIN_CARDS_FOR_ASSIGNMENT - 1);
+    .all<Card>(cardId, MIN_CARDS_FOR_ASSIGNMENT - 1);
 
 export const getDeckCards = (deckId: number) =>
   db

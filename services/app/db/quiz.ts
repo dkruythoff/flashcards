@@ -73,7 +73,7 @@ export const createQuizState = (session: Session): QuizStateResponse => {
     return { error: "No cards available." };
   }
 
-  const wrongAnswers = getExtraCards(session.userId, answer.id);
+  const wrongAnswers = getExtraCards(answer.id);
   if (!wrongAnswers?.length) return { error: "Not enough cards available." };
 
   const options: QuizState["options"] = [answer, ...wrongAnswers].sort(

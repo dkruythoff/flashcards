@@ -1,4 +1,4 @@
-import { getCards, getExtraCardsPractice, type Card } from "@/db/cards.ts";
+import { getCards, getExtraCards, type Card } from "@/db/cards.ts";
 import { decorateOption } from "@/db/quiz.ts";
 
 export type PracticePendingState = {
@@ -40,12 +40,9 @@ export const pendingSerialize = (pending: PracticePendingState | null) => {
   return JSON.stringify(payload);
 };
 
-export const pendingGenerate = (
-  deckId: number,
-  cardId: number,
-): PracticePendingState => {
+export const pendingGenerate = (cardId: number): PracticePendingState => {
   const answer = getCards(cardId)[0];
-  const wrongAnswers = getExtraCardsPractice(deckId, cardId);
+  const wrongAnswers = getExtraCards(cardId);
   const options = [answer, ...wrongAnswers].sort(() => Math.random() - 0.5);
   return { answer, options, token: crypto.randomUUID() };
 };

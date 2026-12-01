@@ -111,10 +111,7 @@ const gradeAndAdvance = (
 
   if (status.remainingCardIds.length) {
     const remainingCardIds = [...status.remainingCardIds];
-    const nextPending = pendingGenerate(
-      deckId,
-      remainingCardIds.pop() as number,
-    );
+    const nextPending = pendingGenerate(remainingCardIds.pop() as number);
     updateRecord(session, deckId, nextPending, remainingCardIds, answerIds);
     return { ...status, pending: status.pending, remainingCardIds, answerIds };
   }
@@ -130,7 +127,7 @@ const getPracticeStateNew = (
   const remainingCardIds: PracticeState["remainingCardIds"] = getDeckCardIds(
     deckId,
   ).sort(() => Math.random() - 0.5);
-  const pending = pendingGenerate(deckId, remainingCardIds.pop() as number);
+  const pending = pendingGenerate(remainingCardIds.pop() as number);
   const answerIds: number[] = [];
 
   insertRecord(session, deckId, remainingCardIds, answerIds, pending);
