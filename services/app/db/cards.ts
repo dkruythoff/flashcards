@@ -101,8 +101,37 @@ LIMIT
     )
     .get<{ due_at: string }>(userId)?.due_at;
 
-export const getExtraCards = (cardId: number) =>
-  db
+// Splits a back on slashes outside brackets, so "zijn/haar" gives two parts
+// and "(ik/hij) ging" one. A bracketed hint stays part of its word.
+export const backParts = (back: string) => {
+  const parts = [""];
+  let depth = 0;
+  for (const char of back.toLowerCase()) {
+    if (char === "(") depth++;
+    if (char === ")") depth = Math.max(0, depth - 1);
+    if (char === "/" && depth === 0) parts.push("");
+    else parts[parts.length - 1] += char;
+  }
+  return parts.map((part) => part.trim()).filter(Boolean);
+};
+
+const stripHints = (part: string) =>
+  part.replace(/\([^()]*\)/g, "").replace(/\s+/g, " ").trim();
+
+// Two parts clash when they're equal, or equal without hints while one of
+// them has no hint: "dat" clashes with "dat (daar)", but "de (m)" doesn't
+// with "de (v)", because there the hints tell them apart.
+const partsClash = (a: string, b: string) => {
+  if (a === b) return true;
+  const strippedA = stripHints(a);
+  const strippedB = stripHints(b);
+  return strippedA === strippedB && (a === strippedA || b === strippedB);
+};
+
+// Wrong options come from the answer's own deck. A card whose back clashes
+// with the answer's back could also be right, so it's left out.
+export const getExtraCards = (cardId: number) => {
+  const deckCards = db
     .prepare(
       `
 SELECT
@@ -113,15 +142,27 @@ FROM
   cards AS c
   JOIN cards AS answer ON answer.id = ? AND answer.deck_id = c.deck_id
 WHERE
-  c.back != answer.back COLLATE NOCASE
-GROUP BY
-  c.back COLLATE NOCASE
-ORDER BY
-  RANDOM()
-LIMIT
-  ?`,
+  c.id != answer.id`,
     )
-    .all<Card>(cardId, MIN_CARDS_FOR_ASSIGNMENT - 1);
+    .all<Card>(cardId);
+  const answer = getCards(cardId)[0];
+  if (!answer) return [];
+
+  const answerParts = backParts(answer.back);
+  const seenBacks = new Set<string>();
+  const candidates = deckCards.filter((card) => {
+    const back = card.back.toLowerCase();
+    if (seenBacks.has(back)) return false;
+    seenBacks.add(back);
+    return !backParts(card.back).some((part) =>
+      answerParts.some((answerPart) => partsClash(part, answerPart)),
+    );
+  });
+
+  return candidates
+    .sort(() => Math.random() - 0.5)
+    .slice(0, MIN_CARDS_FOR_ASSIGNMENT - 1);
+};
 
 export const getDeckCards = (deckId: number) =>
   db
