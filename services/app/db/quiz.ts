@@ -7,7 +7,6 @@ import {
 } from "@/db/cards.ts";
 import { db } from "@/db/index.ts";
 import type { Session } from "@/middleware/index.ts";
-import { MIN_CARDS_FOR_ASSIGNMENT } from "@/db/decks.ts";
 import { logAnswer } from "@/db/answers.ts";
 
 export type QuizState = {
@@ -148,7 +147,8 @@ export const getQuizState = (
     .filter((c): c is Card => c !== undefined)
     .map((o) => decorateOption(o, quizStateRecord.card_id, givenAnswerId));
 
-  if (options.length !== MIN_CARDS_FOR_ASSIGNMENT)
+  // A small deck can give fewer options; every stored one must still exist.
+  if (options.length !== optionIds.length)
     return { error: "Failed to retrieve cards." };
 
   const answer = options.find((o) => o.id === quizStateRecord.card_id);
