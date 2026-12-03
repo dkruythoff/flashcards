@@ -3,6 +3,7 @@ import { layout, quizView } from "@/views/index.ts";
 import type { DeckEnv } from "@/app/types.ts";
 import {
   getPracticeState,
+  restartPractice,
   submitPracticeAnswer,
 } from "@/db/deck_practice/index.ts";
 import { assertSession } from "@/middleware/session.ts";
@@ -38,13 +39,23 @@ app.get("/", (c) => {
               isForm: true,
               quizState: practiceState.pending,
             })
-          : html`State: ${practiceState.status}`}
+          : html`<p>Round finished.</p>
+              <form method="POST" action="${c.req.path}/restart">
+                <button class="button dark">Practice again</button>
+              </form>`}
       `,
       title: `Deck: ${deck.name}`,
       navigation: c.get("nav"),
       session: c.get("session"),
     }),
   );
+});
+
+app.post("/restart", (c) => {
+  const session = c.get("session");
+  assertSession(session);
+  restartPractice(session, c.get("deck").id);
+  return c.redirect(c.req.path.replace(/\/restart$/, ""));
 });
 
 app.post("/", async (c) => {
@@ -69,7 +80,11 @@ app.post("/", async (c) => {
               isForm: false,
               quizState: practiceState.pending,
             })
-          : html`State: ${practiceState.status}`}
+          : quizView({
+              c,
+              isForm: false,
+              quizState: practiceState.graded,
+            })}
       `,
       title: `Deck: ${deck.name}`,
       navigation: c.get("nav"),

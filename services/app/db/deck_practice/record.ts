@@ -63,6 +63,13 @@ export const insertRecord = (
     pendingSerialize(pending),
   );
 
+export const deleteRecord = (session: Session, deckId: number) =>
+  db.exec(
+    "DELETE FROM deck_practice WHERE session_token = ? AND deck_id = ?",
+    session.token,
+    deckId,
+  );
+
 export type PracticeRecordRaw = {
   remaining_card_ids: string;
   answer_ids: string;

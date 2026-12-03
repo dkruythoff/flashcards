@@ -7,6 +7,7 @@ import {
   type PracticePendingState,
 } from "./pending.ts";
 import {
+  deleteRecord,
   insertRecord,
   retrieveRecord,
   updateRecord,
@@ -90,13 +91,19 @@ export const submitPracticeAnswer = (
   }
 };
 
+export const restartPractice = (session: Session, deckId: number) => {
+  if (!isDeckAssignedToUser(deckId, session.userId))
+    throw new DeckNotAssignedError("Deck not assigned to user");
+
+  deleteRecord(session, deckId);
+};
+
 const gradeAndAdvance = (
   session: Session,
   deckId: number,
-  status: PracticeStatus,
+  status: Extract<PracticeStatus, { status: "active" }>,
   givenAnswerId: number,
 ) => {
-  if (status.status !== "active") return status;
   if (!status.pending.options.map((o) => o.id).includes(givenAnswerId))
     throw new AnswerNotInOptionsError("Given answer not present in options.");
 
@@ -117,7 +124,8 @@ const gradeAndAdvance = (
   }
 
   updateRecord(session, deckId, null, status.remainingCardIds, answerIds);
-  return { status: "finished" as const, answerIds };
+  // keep the graded card, so the last answer shows its marks too
+  return { status: "finished" as const, answerIds, graded: status.pending };
 };
 
 const getPracticeStateNew = (
