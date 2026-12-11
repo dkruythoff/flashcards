@@ -4,9 +4,14 @@ import { layout, quizView } from "@/views/index.ts";
 import { html } from "hono/html";
 import { assertSession } from "@/middleware/session.ts";
 import { createQuizState, getQuizState } from "@/db/quiz.ts";
-import { getCardsDueCount } from "@/db/cards.ts";
+import { getStudyCounts } from "@/db/cards.ts";
 
 const app = new Hono<AppEnv>();
+
+const heading = (userId: number) => {
+  const counts = getStudyCounts(userId);
+  return html`<h2>Study all (${counts.due} due, ${counts.new} new)</h2>`;
+};
 
 app.get("/", (c) => {
   const session = c.get("session");
@@ -17,7 +22,7 @@ app.get("/", (c) => {
   return c.html(
     layout({
       children: html`
-        <h2>Study all due cards (${getCardsDueCount(session.userId)})</h2>
+        ${heading(session.userId)}
         <a href="${c.req.path.replace(/\/[^/]+$/, "")}">Back to decks</a>
         ${"error" in quizState
           ? html`<p>${quizState.error}</p>`
@@ -47,7 +52,7 @@ app.post("/", async (c) => {
   return c.html(
     layout({
       children: html`
-        <h2>Study all due cards (${getCardsDueCount(session.userId)})</h2>
+        ${heading(session.userId)}
         <a href="${c.req.path.replace(/\/[^/]+$/, "")}">Back to decks</a>
         ${"error" in quizState
           ? html`<p>${quizState.error}</p>`

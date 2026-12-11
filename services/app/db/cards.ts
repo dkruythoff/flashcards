@@ -203,20 +203,23 @@ export const getCardMetricsForUser = (userId: number) =>
 export const getCardMetricsForUserCard = (userId: number, cardId: number) =>
   db.prepare(getCardMetricsQuery(true)).get<CardMetrics>(userId, cardId);
 
-export const getCardsDueCount = (userId: number) =>
+// Due: seen cards whose review time has come. New: cards never answered
+// (no review_state row, so due_at is NULL). Kept apart so assigning a deck
+// doesn't show its whole size as due.
+export const getStudyCounts = (userId: number) =>
   db
     .prepare(
       `
-SELECT COUNT(*) AS due_count
+SELECT
+    COALESCE(SUM(rs.due_at <= datetime('now')), 0) AS due,
+    COALESCE(SUM(rs.due_at IS NULL), 0) AS new
 FROM
     cards AS c
     JOIN deck_assignments AS da ON da.deck_id = c.deck_id AND da.student_id = ?
     LEFT JOIN review_state AS rs ON rs.card_id = c.id AND rs.user_id = da.student_id
-WHERE
-    rs.due_at IS NULL OR rs.due_at <= datetime('now')
 `,
     )
-    .get<{ due_count: number }>(userId)?.due_count ?? 0;
+    .get<{ due: number; new: number }>(userId) ?? { due: 0, new: 0 };
 
 export const getDueForecast = (userId: number) =>
   db

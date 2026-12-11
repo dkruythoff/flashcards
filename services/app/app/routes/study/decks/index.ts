@@ -5,7 +5,7 @@ import { layout } from "@/views/index.ts";
 import { html } from "hono/html";
 import { getAssignedDecksWithMetrics } from "@/db/decks.ts";
 import { assertSession, loadDeck } from "@/middleware/index.ts";
-import { getCardsDueCount, getDueForecast } from "@/db/cards.ts";
+import { getDueForecast, getStudyCounts } from "@/db/cards.ts";
 import { getNextCardDueMessage } from "@/db/quiz.ts";
 import { default as deckStudy } from "@/app/routes/study/decks/:id/index.ts";
 
@@ -15,7 +15,7 @@ app.get("/", (c) => {
   const session = c.get("session");
   assertSession(session);
   const decks = getAssignedDecksWithMetrics(session.userId);
-  const cardsDue = getCardsDueCount(session.userId);
+  const counts = getStudyCounts(session.userId);
   const forecast = getDueForecast(session.userId);
 
   return c.html(
@@ -24,10 +24,11 @@ app.get("/", (c) => {
         ${!decks.length
           ? html`<p>No decks assigned.</p>`
           : html`<p>
-                ${cardsDue === 0
+                ${counts.due + counts.new === 0
                   ? (getNextCardDueMessage(session.userId) ?? "All caught up!")
                   : html`<a class="button dark" href="${c.req.path}/all">
-                      Study all - ${cardsDue} due now (Leitner method)
+                      Study all - ${counts.due} due, ${counts.new} new
+                      (Leitner method)
                     </a>`}
               </p>
               ${forecast.next_24h + forecast.this_week + forecast.later > 0
