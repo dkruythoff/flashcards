@@ -48,7 +48,7 @@ body {
     display: grid;
     grid-template-rows: auto 1fr;
     max-width: 80rem;
-    height: 100vh;
+    min-height: 100dvh;
 
     &>header {
         padding: 0.5rem 0.5rem 0 0.5rem;
@@ -57,7 +57,14 @@ body {
     }
 
     &>main {
+        container-type: inline-size;
         padding: 0.5rem;
+    }
+}
+
+@container (width <= 50rem) {
+    main h2 {
+        font-size: 1.15rem;
     }
 }
 
@@ -114,6 +121,7 @@ input {
 }
 
 .quiz {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: 1fr;
     grid-template-rows: 0.25fr 0.75fr auto;
@@ -202,6 +210,18 @@ input {
         margin: 0;
         padding: 0;
         text-align: center;
+    }
+}
+
+@container (width <= 50rem) {
+    .quiz {
+        .question {
+            font-size: 2.25rem;
+        }
+
+        .option {
+            padding-block: 0.4em;
+        }
     }
 }
 
