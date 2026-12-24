@@ -31,7 +31,13 @@ export const getCards = (...cardIds: number[]) =>
         )
         .all<Card>(...cardIds);
 
-export const getNextCard = (userId: number) =>
+// New cards are mixed in with due reviews, one in every NEW_CARD_EVERY
+// answers, up to NEW_CARDS_PER_DAY a day, so a backlog of reviews never
+// keeps a student from new words. Days start at midnight UTC.
+const NEW_CARDS_PER_DAY = 30;
+const NEW_CARD_EVERY = 4;
+
+const getDueCard = (userId: number) =>
   db
     .prepare(
       `
@@ -42,17 +48,75 @@ SELECT
 FROM
     cards c
     JOIN deck_assignments AS da ON da.deck_id = c.deck_id AND da.student_id = ?
-    LEFT JOIN review_state AS rs ON rs.card_id = c.id AND rs.user_id = ?
+    JOIN review_state AS rs ON rs.card_id = c.id AND rs.user_id = da.student_id
 WHERE
-    rs.due_at IS NULL
-    OR rs.due_at <= datetime('now')
+    rs.due_at <= datetime('now')
 ORDER BY
-    rs.due_at IS NULL,
     rs.due_at ASC
 LIMIT
     1`,
     )
-    .get<Card>(userId, userId);
+    .get<Card>(userId);
+
+const getNewCard = (userId: number) =>
+  db
+    .prepare(
+      `
+SELECT
+    c.id,
+    c.front,
+    c.back
+FROM
+    cards c
+    JOIN deck_assignments AS da ON da.deck_id = c.deck_id AND da.student_id = ?
+    LEFT JOIN review_state AS rs
+        ON rs.card_id = c.id AND rs.user_id = da.student_id
+WHERE
+    rs.id IS NULL
+ORDER BY
+    c.id
+LIMIT
+    1`,
+    )
+    .get<Card>(userId);
+
+// Study answers given today, and how many cards were answered for the first
+// time today. Both come from the answers log, so no extra state is kept.
+const getTodayCounts = (userId: number) =>
+  db
+    .prepare(
+      `
+SELECT
+    (
+        SELECT COUNT(*)
+        FROM answers
+        WHERE user_id = ?
+            AND answer_type = 'study'
+            AND created_at >= datetime('now', 'start of day')
+    ) AS answers,
+    (
+        SELECT COUNT(*)
+        FROM (
+            SELECT MIN(created_at) AS first_at
+            FROM answers
+            WHERE user_id = ? AND answer_type = 'study'
+            GROUP BY card_id
+        )
+        WHERE first_at >= datetime('now', 'start of day')
+    ) AS introduced`,
+    )
+    .get<{ answers: number; introduced: number }>(userId, userId) ?? {
+    answers: 0,
+    introduced: 0,
+  };
+
+export const getNextCard = (userId: number) => {
+  const today = getTodayCounts(userId);
+  const newCard = () =>
+    today.introduced < NEW_CARDS_PER_DAY ? getNewCard(userId) : undefined;
+  const newTurn = today.introduced * NEW_CARD_EVERY <= today.answers;
+  return (newTurn && newCard()) || getDueCard(userId) || newCard();
+};
 
 export const getNextCardPractice = (deck_id: number, answerIds: number[]) =>
   db
